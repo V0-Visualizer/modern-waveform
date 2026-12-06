@@ -1,8 +1,12 @@
 {
   "name": "Modern Waveform",
   "description": "A real track-level waveform for Spotify Desktop, with animated song changes and responsive seeking.",
-  "preview": "assets/preview.png",
+  "preview": "assets/marketplace-preview.gif",
   "main": "modern-waveform.js",
   "readme": "README.md",
-  "tags": ["waveform", "playback", "seekbar"]
+  "tags": [
+    "waveform",
+    "playback",
+    "seekbar"
+  ]
 }
