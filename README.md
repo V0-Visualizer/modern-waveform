@@ -1,6 +1,6 @@
 # Modern Waveform
 
-![Modern Waveform: a waveform seek bar for Spotify Desktop](assets/cobalt/readme-banner.png)
+![Modern Waveform: a waveform seek bar for Spotify Desktop](assets/cobalt/readme-banner-v2.png)
 
 See the loud and quiet parts of a track right from Spotify's playback bar. Drag across the waveform to jump to another moment. No extra panel or menu.
 
@@ -13,10 +13,10 @@ See the loud and quiet parts of a track right from Spotify's playback bar. Drag 
 - **Responsive seeking.** The progress preview follows your pointer before you release it. Spotify still handles the actual seek and keyboard controls.
 - **Reduced motion.** Follows your system preference.
 
-![A song changes, the new waveform opens left to right, and the listener scrubs forward.](assets/cobalt/waveform-demo.gif)
+![The pointer scrubs forward and backward, then skips to the next song. The next waveform opens left to right.](assets/cobalt/waveform-demo-v2.gif)
 
 *Illustrated demo. The waveform outlines are rendered by the extension from test data.*
-[Animated SVG version](assets/cobalt/waveform-demo.svg)
+[Animated SVG version](assets/cobalt/waveform-demo-v2.svg)
 
 ## Install
 
