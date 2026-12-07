@@ -40,7 +40,11 @@ Already using the local Mono Waveform prototype? Remove the old entry first with
 
 Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. It visualizes the track's measured segment levels rather than raw audio samples. It doesn't record playback, ask for an API key, or upload audio. This is an unofficial extension; changes to Spotify Desktop can affect analysis availability.
 
-The bars estimate overall level, not the raw waveform or any one instrument. [See the measured comparisons and their limits](docs/waveform-evidence.md).
+The bars estimate overall level, not the raw waveform or any one instrument. The comparison below puts the extension next to measurements from a local FLAC file: the bars follow the drop in *Pepas*, but show a dip where the file gets louder in *Self Aware*.
+
+[![Full-track views and close-ups comparing local FLAC levels with Modern Waveform’s bar heights in Self Aware and Pepas.](docs/validation/track-overview-and-zoom.png)](docs/waveform-evidence.md)
+
+[Read the full report: measurements, live Spotify checks, and limitations](docs/waveform-evidence.md).
 
 ## Known limitation
 
