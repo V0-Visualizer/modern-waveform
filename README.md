@@ -40,6 +40,8 @@ Already using the local Mono Waveform prototype? Remove the old entry first with
 
 Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. It visualizes the track's measured segment levels rather than raw audio samples. It doesn't record playback, ask for an API key, or upload audio. This is an unofficial extension; changes to Spotify Desktop can affect analysis availability.
 
+The bars estimate overall level, not the raw waveform or any one instrument. [See the measured comparisons and their limits](docs/waveform-evidence.md).
+
 ## Known limitation
 
 Some recordings play normally but Spotify supplies no segment analysis for them. On those recordings, the standard progress bar stays visible and you can seek as usual. The waveform returns when you play a track with available analysis.

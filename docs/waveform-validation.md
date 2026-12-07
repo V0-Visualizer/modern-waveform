@@ -1,5 +1,7 @@
 # Waveform release-candidate validation
 
+For annotated full-track, zoomed, and live examples, see [the waveform evidence report](waveform-evidence.md).
+
 The bars, current position and native seek rail all use the player clock. A shorter playable duration clips the recording analysis; it must not shift the audio features earlier or later relative to the seek control.
 
 - Unit tests: `node --test`.
