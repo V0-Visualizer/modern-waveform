@@ -1,4 +1,4 @@
-/* Modern Waveform v0.4.13 — Spicetify extension. No audio capture, credential handling, or third-party server. */
+/* Modern Waveform v0.4.15 — Spicetify extension. No audio capture, credential handling, or third-party server. */
 (() => {
   "use strict";
   const key = "mono-waveform:v1";
@@ -55,53 +55,105 @@
   let rail, wrapper, overlay, stops = [], wavePath, lastKey = "";
   const analysis = new Map();
   let retryAfter = 0;
+  const DB_TO_POWER = Math.LN10 / 10;
+  const PEAK_POWER_GAIN = 10 ** (-6 / 10);
+  const clipDb = db => Math.max(-160, Math.min(6, db));
   function fromSpotify(payload, duration) {
-    // Geometry stays on the analysis timeline. Spotify may show a shorter
-    // playback duration when playing; that only affects the progress boundary.
     const analysisLength = Number(payload?.track?.duration);
-    const hasAnalysisEnd = Number.isFinite(analysisLength) && analysisLength > 0;
-    const total = hasAnalysisEnd ? analysisLength : duration / 1000;
-    const endTime = total;
+    const total = Number.isFinite(analysisLength) && analysisLength > 0 ? analysisLength : duration / 1000;
     const raw = payload?.segments;
-    if (!Array.isArray(raw) || !raw.length || raw.length > 24000) throw new Error("Spotify returned no usable segment list");
+    if (!(total > 0 && Number.isFinite(total)) || !Array.isArray(raw) || !raw.length || raw.length > 24000) {
+      throw new Error("Spotify returned no usable segment list");
+    }
     const segments = [];
     for (const v of raw) {
       const {start, duration: len, loudness_start: lo, loudness_max: hi, loudness_max_time: rise} = v ?? {};
-      if (![start,lo,hi].every(Number.isFinite) || start < 0 || start >= endTime) continue;
-      segments.push({start, len, lo, hi, rise, end:v.loudness_end});
+      if (![start,lo,hi].every(Number.isFinite) || start < 0 || start >= total) continue;
+      segments.push({start, len, lo:clipDb(lo), hi:clipDb(hi), rise, end:v.loudness_end});
     }
     segments.sort((a,b) => a.start-b.start);
-    if (!segments.length) throw new Error("Spotify segments contain no usable levels");
+    const ramps = [], spans = [];
     for (let i=0; i<segments.length; i++) {
-      const current = segments[i], next = segments[i+1];
-      const available = (next?.start ?? (hasAnalysisEnd ? analysisLength : Infinity)) - current.start;
-      current.len = Number.isFinite(current.len) && current.len > 0 ? Math.min(available,current.len) : Number.isFinite(available) ? available : 0;
-      current.rise = Number.isFinite(current.rise) ? Math.max(0,Math.min(current.len,current.rise)) : current.len * .5;
-      current.end = Number.isFinite(current.end) ? current.end : next?.lo ?? current.lo;
+      const {start,len,lo,hi,rise,end} = segments[i], next = segments[i+1];
+      // Clip coverage at the next segment (or track end), not the supplied
+      // envelope itself: an overlap must not move the peak earlier.
+      const available = (next?.start ?? total) - start;
+      const full = Number.isFinite(len) && len > 0 ? len : available;
+      const covered = Math.min(available,full);
+      if (!(covered > 0)) continue;
+      const attack = Number.isFinite(rise) ? Math.max(0,Math.min(full,rise)) : full * .5;
+      // In live Spotify payloads an internal segment often reports 0 dB
+      // at its end even though its own reported maximum is much lower.
+      // Do not invent a rise louder than the reported maximum. The next
+      // onset is usable only at a contiguous boundary.
+      const nextOnset = next && Math.abs(available-full) <= .005 ? next.lo : lo;
+      // The provider emits literal zero as an unset endpoint on internal
+      // segments, including some with peaks slightly above zero.
+      const validEnd = Number.isFinite(end) && (!next || end !== 0) && clipDb(end) <= hi + .001;
+      const tail = Math.min(hi,validEnd ? clipDb(end) : nextOnset);
+      const firstRamp = ramps.length;
+      function ramp(a, b, from, to) {
+        const limit = Math.min(b,covered);
+        if (limit <= a) return;
+        const slope = (to-from)/(b-a);
+        ramps.push({start:start+a,end:start+limit,db:from,slope});
+      }
+      ramp(0,attack,lo,hi);
+      ramp(attack,full,hi,tail);
+      if (ramps.length > firstRamp) spans.push({start,end:start+covered,firstRamp,lastRamp:ramps.length});
     }
-    const amplitude = (value) => 10 ** (Math.min(0, value) / 20);
-    const step = total / count;
-    const samples = Array.from({length:count}, () => ({energy:0,frames:0,peak:0}));
-    for (const seg of segments) {
-      if (seg.start >= endTime) break;
-      const {start,len,lo,hi,rise,end} = seg;
-      const levelAt = (t) => t <= rise && rise > 0
-        ? lo + (hi - lo) * (t / rise)
-        : hi + (end - hi) * ((t - rise) / Math.max(.00001, len - rise));
-      const last = Math.min(count-1, Math.floor(Math.min(endTime, start+len) / step));
-      for (let i = Math.floor(start / step); i <= last; i++) {
-        const a = Math.max(0, i * step - start), b = Math.min(len, endTime - start, (i+1) * step - start);
-        if (b <= a) continue;
-        const bin = samples[i];
-        const average = amplitude(levelAt((a+b)/2));
-        bin.energy += average ** 2 * (b-a);
-        bin.frames += b-a;
-        bin.peak = Math.max(bin.peak, amplitude(Math.max(levelAt(a), levelAt(b), a <= rise && rise <= b ? hi : -160)));
+    if (!ramps.length) throw new Error("Spotify returned no measured time ranges");
+    return {total,ramps,spans};
+  }
+  function aggregate(envelope, bars, total = envelope.total) {
+    const {ramps} = envelope;
+    const step = total / bars;
+    const data = Array.from({length:bars}, () => ({energy:0,seconds:0,peakDb:-Infinity}));
+    // Split at actual bar boundaries and integrate power for each linear-in-dB ramp.
+    // A midpoint sample can miss an entire attack on a wide or long track.
+    for (const ramp of ramps) {
+      const first = Math.max(0,Math.floor(ramp.start/step));
+      const last = Math.min(bars-1,Math.ceil(ramp.end/step)-1);
+      for (let i=first; i<=last; i++) {
+        const a = Math.max(i*step,ramp.start), b = Math.min((i+1)*step,ramp.end);
+        const width = b-a;
+        if (!(width > 0)) continue;
+        const piece = rampPower(ramp,a,b);
+        const bin = data[i];
+        bin.energy += piece.energy;
+        bin.seconds += width;
+        bin.peakDb = Math.max(bin.peakDb,piece.high);
       }
     }
-    if (!samples.some(bin => bin.frames > 0)) throw new Error("Spotify returned no measured time ranges");
-    return samples;
+    return data.map(bin => bin.seconds > 0 ? {
+      rms:Math.sqrt(bin.energy/bin.seconds), peak:10 ** (bin.peakDb/20)
+    } : null);
   }
+  function rampPower(ramp,a,b) {
+    const dbA = clipDb(ramp.db + (a-ramp.start)*ramp.slope);
+    const dbB = clipDb(ramp.db + (b-ramp.start)*ramp.slope);
+    const high = Math.max(dbA,dbB);
+    const range = Math.abs(dbB-dbA)*DB_TO_POWER;
+    const meanPower = Math.exp(high*DB_TO_POWER) * (range < 1e-9 ? 1 : -Math.expm1(-range)/range);
+    return {energy:meanPower*(b-a),high,time:dbB>dbA ? b : dbA>dbB ? a : (a+b)/2};
+  }
+  // Fold short attacks into the same bar as their measured time window.
+  // Blend power, not dB; peak attenuation keeps isolated transients from
+  // flattening the contrast of whole sections.
+  const displayLevel = bin => Math.sqrt((bin.rms ** 2 + bin.peak ** 2 * PEAK_POWER_GAIN) / 2);
+  function barsFor(envelope, slots, domain) {
+    const step = count / slots;
+    return aggregate(envelope,slots,domain).map((bin,i) => bin && ({
+      ...bin,x:(i+.5)*step,w:step*.32,time:(i+.5)*domain/slots,
+    })).filter(Boolean);
+  }
+  function timeline(duration, analysisSeconds) {
+    // The native seek rail uses player duration, which can be shorter than
+    // the recording (e.g. with transitions). Crop unseekable time; never
+    // stretch the remaining recording to fill a mismatched axis.
+    return Number.isFinite(duration) && duration > 0 ? duration : analysisSeconds * 1000;
+  }
+  const waveFraction = (position, timelineMs) => Math.max(0,Math.min(1,position/timelineMs));
   function providerEntry(id, duration) {
     const match = /^spotify:track:([A-Za-z0-9]{22})$/.exec(id);
     if (!match) return null;
@@ -109,7 +161,7 @@
     if (previous && previous.until > Date.now()) return previous;
     if (Date.now() < retryAfter) return {reason:"Spotify analysis temporarily paused"};
     if (!S()?.CosmosAsync?.get) return {reason:"Spotify client analysis interface not available"};
-    const entry = { state:"loading", duration, until:Infinity, samples:null };
+    const entry = { state:"loading", until:Infinity, envelope:null };
     analysis.set(id,entry);
     if (analysis.size > 40) analysis.delete(analysis.keys().next().value);
     let timeout;
@@ -124,10 +176,10 @@
         try { payload = JSON.parse(payload); }
         catch { entry.reason = "Spotify returned a non-JSON response"; return; }
       }
-      try { entry.samples = fromSpotify(payload,duration); }
+      try { entry.envelope = fromSpotify(payload,duration); }
       catch (error) { entry.reason = error.message; }
-      entry.state = entry.samples ? "ready" : "unavailable";
-      entry.until = entry.samples ? Infinity : Date.now()+300000;
+      entry.state = entry.envelope ? "ready" : "unavailable";
+      entry.until = entry.envelope ? Infinity : Date.now()+300000;
     }).catch(error => {
       const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status ??
         /\b(?:status(?: code)?|HTTP)[: ]+(\d{3})\b/i.exec(String(error?.message ?? ""))?.[1]);
@@ -146,36 +198,31 @@
   // Drawing contrast is relative to the measured levels within this track.
   function scaleFor(data, value) {
     const levels = data.filter(Boolean).map(value).map(db).filter(Number.isFinite).sort((a,b)=>a-b);
-    const quiet = levels[Math.floor((levels.length-1)*.14)] ?? -54;
-    const loud = levels[Math.floor((levels.length-1)*.94)] ?? -18;
+    const quiet = levels[Math.floor((levels.length-1)*.10)] ?? -54;
+    // Reserve headroom for genuine peaks instead of clipping the loudest bars.
+    const loud = levels.at(-1) ?? -18;
     const mid = (quiet+loud)/2;
     const span = Math.max(8,loud-quiet);
     const floor = mid-span/2-2;
     const ceil = mid+span/2+1;
-    return level => level > 0 ? Math.max(0,Math.min(1,(db(level)-floor)/(ceil-floor))) : 0;
+    return level => {
+      if (!(level > 0)) return 0;
+      const normalized = Math.max(0,Math.min(1,(db(level)-floor)/(ceil-floor)));
+      // A mild monotonic curve spreads the crowded upper levels without
+      // changing their order, timing, or inventing a louder segment.
+      return normalized ** 1.2;
+    };
   }
-  function aggregate(samples, bars) {
-    return Array.from({ length: bars }, (_, i) => {
-      let energy = 0, frames = 0, peak = 0;
-      for (let k = Math.floor(i * samples.length / bars); k < Math.floor((i + 1) * samples.length / bars); k++) {
-        const bin = samples[k];
-        energy += bin.energy; frames += bin.frames; peak = Math.max(peak, bin.peak);
-      }
-      return frames > 0 ? { peak, rms: Math.sqrt(energy / frames) } : null;
-    });
-  }
-  function pathFor(data, reference) {
-    const step = count / data.length, center = 16;
-    const scale=scaleFor(reference,bin=>bin.rms);
-    return data.map((bin,i) => {
-      if (!bin) return "";
-      const prev=data[i-1]?.rms ?? bin.rms, next=data[i+1]?.rms ?? bin.rms;
-      const loudness=Math.sqrt(.10*prev**2+.80*bin.rms**2+.10*next**2);
-      const h = .65 + 13.2 * scale(loudness);
-      const w = step * .28, r = Math.min(.65,w,h/2);
-      const x = (i+.5)*step, y = center-h;
+  function pathFor(strokes, reference) {
+    const center = 16;
+    const scale=scaleFor(reference,displayLevel);
+    return strokes.map(bin => {
+      const h=.65+14.4*scale(displayLevel(bin));
+      const left=Math.max(0,bin.x-bin.w),right=Math.min(count,bin.x+bin.w);
+      const w=(right-left)/2,r=Math.min(.65,w,h/2);
+      const x=left+w,y=center-h;
       const f = (value) => value.toFixed(3);
-      return `M${f(x-w+r)} ${f(y)}h${f(2*(w-r))}q${f(r)} 0 ${f(r)} ${f(r)}v${f(2*(h-r))}q0 ${f(r)} -${f(r)} ${f(r)}h-${f(2*(w-r))}q-${f(r)} 0 -${f(r)} -${f(r)}v-${f(2*(h-r))}q0 -${f(r)} ${f(r)} -${f(r)}Z`;
+      return 'M'+f(x-w+r)+' '+f(y)+'h'+f(2*(w-r))+'q'+f(r)+' 0 '+f(r)+' '+f(r)+'v'+f(2*(h-r))+'q0 '+f(r)+' -'+f(r)+' '+f(r)+'h-'+f(2*(w-r))+'q-'+f(r)+' 0 -'+f(r)+' -'+f(r)+'v-'+f(2*(h-r))+'q0 -'+f(r)+' '+f(r)+' -'+f(r)+'Z';
     }).join("");
   }
   function svg(tag) { return document.createElementNS(svgNS, tag); }
@@ -220,7 +267,7 @@
   const clamp = (value) => Math.min(1,Math.max(0,value));
   let drag = null, settling = null, frame = 0, activeTrack = "", playerFraction = 0;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let drawnOffset = "", displayedTrack = "", retiringUntil = 0, loadingRail, trackChangedAt = 0, revealStart = 0, revealTimer, closing;
+  let drawnOffset = "", displayedTrack = "", timelineMs = 0, retiringUntil = 0, loadingRail, trackChangedAt = 0, revealStart = 0, revealTimer, closing;
   function paintProgress(fraction) {
     if (!overlay || stops.length !== 4) return;
     const offset = clamp(fraction).toFixed(5);
@@ -259,8 +306,9 @@
     const fraction = clamp((event.clientX-drag.bounds.left)/drag.bounds.width);
     const track = drag.track;
     clearPreview();
-    settling = {track, fraction, deadline:performance.now()+650};
-    paintProgress(fraction);
+    const position = fraction * timelineMs;
+    settling = {track, position, deadline:performance.now()+650};
+    paintProgress(waveFraction(position,timelineMs));
   }
   function cancelDrag(event) {
     if (event?.type === "pointercancel" && drag?.pointer !== event.pointerId) return;
@@ -347,24 +395,23 @@
     wavePath?.removeAttribute("data-incoming");
     overlay?.querySelector("#mono-wave-unfold-clip")?.remove();
   }
-  function revealStrokes(bars, now) {
+  function revealStrokes(strokes, now) {
     clearTimeout(revealTimer);
     const elapsed = Math.max(0, now - revealStart);
     if (reducedMotion.matches || elapsed >= revealMs) { clearReveal(); return; }
     overlay.querySelector("#mono-wave-unfold-clip")?.remove();
     const clip = svg("clipPath");
     clip.setAttribute("id","mono-wave-unfold-clip");
-    const width = count / bars;
     const batch = document.createDocumentFragment();
-    for (let i = 0; i < bars; i++) {
+    for (const {x,w} of strokes) {
       const rect = svg("rect");
-      rect.setAttribute("x", String(i * width));
+      rect.setAttribute("x", String(x - w - .02));
       rect.setAttribute("y", "-1");
-      rect.setAttribute("width", String(width));
+      rect.setAttribute("width", String(2*w + .04));
       rect.setAttribute("height", "34");
       rect.setAttribute("class", "mono-wave-reveal");
       // One mask per real stroke. Resizing preserves the sweep's elapsed time.
-      rect.style.setProperty("--mono-wave-delay", (i * sweepMs / (bars - 1) - elapsed).toFixed(2) + "ms");
+      rect.style.setProperty("--mono-wave-delay", (x * sweepMs / count - elapsed).toFixed(2) + "ms");
       batch.append(rect);
     }
     clip.append(batch);
@@ -427,7 +474,7 @@
     const hasTiming = Number.isFinite(duration) && duration > 0 && Number.isFinite(pos);
     const valid = !!id && hasTiming;
     const entry = valid ? providerEntry(id,duration) : null;
-    const match = entry?.samples ? identifyRail() : null;
+    const match = entry?.envelope ? identifyRail() : null;
     const pending = entry?.state === "loading";
     const pendingRail = pending ? identifyRail()?.target : null;
     showLoading(pendingRail ?? null);
@@ -466,20 +513,22 @@
     if (overlay.style.top !== y + "px") overlay.style.top = y + "px";
     if (overlay.style.width !== box.width + "px") overlay.style.width = box.width + "px";
     const bars = Math.max(24, Math.min(260, Math.round(box.width / 2.8)));
-    const nextKey = id + ":" + bars;
+    timelineMs = timeline(duration,entry.envelope.total);
+    const nextKey = id + ":" + bars + ":" + timelineMs;
     if (lastKey !== nextKey) {
-      const samples = entry.samples;
-      const data = aggregate(samples,bars);
-      wavePath.setAttribute("d", pathFor(data,aggregate(samples,108)));
+      const {envelope} = entry;
+      const data = barsFor(envelope,bars,timelineMs/1000);
+      wavePath.setAttribute("d", pathFor(data,aggregate(envelope,count)));
       overlay.dataset.source = "spotify";
       lastKey = nextKey;
-      revealStrokes(bars,now);
+      revealStrokes(data,now);
     }
     if (reducedMotion.matches && wavePath.hasAttribute("data-incoming")) clearReveal();
-    playerFraction = clamp(pos/duration);
+    playerFraction = waveFraction(pos,timelineMs);
     if (settling && (now >= settling.deadline ||
-      Math.abs(playerFraction-settling.fraction) < Math.max(.003,800/duration))) settling = null;
-    paintProgress(drag?.fraction ?? settling?.fraction ?? playerFraction);
+      Math.abs(pos-settling.position) < Math.max(.003*timelineMs,800))) settling = null;
+    const previewFraction = drag?.fraction ?? (settling ? waveFraction(settling.position,timelineMs) : playerFraction);
+    paintProgress(previewFraction);
     const focused = document.activeElement;
     overlay.toggleAttribute("data-keyboard-focus", !!(focused && target.contains(focused) && focused.matches(":focus-visible")));
     if (!target.hasAttribute("data-mono-wave-active")) target.setAttribute("data-mono-wave-active", "");
