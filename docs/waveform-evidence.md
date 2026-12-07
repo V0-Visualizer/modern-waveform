@@ -1,42 +1,65 @@
 # How closely does Modern Waveform follow the audio?
 
-Modern Waveform is a guide to the louder and quieter parts of a track. It draws from Spotify's **segment analysis**, not from the audio samples. You can use it to find a section when seeking, but one short dip or bass entrance may not look the way it sounds.
+**In brief:** Modern Waveform is a navigation aid built from Spotify's time-indexed segment analysis. It is not an oscilloscope. In the tested Self Aware passage, a conspicuous dip already exists in the estimate before SVG drawing or smoothing, while the nominal playback measurement rises. That disagreement changes direction when the audio windows move. In Pepas, the local file and the drawing both fall, even when the audio windows move.
 
-## What Spotify provides, and what the extension does
+## 1. Measurement design
 
-[Spotify's published analysis schema](https://developer.spotify.com/documentation/web-api/reference/get-audio-analysis) describes timed segments with estimated loudness values. The extension reads analysis exposed by Spotify Desktop; it does not call the public Web API endpoint. It uses segment timing, start and peak levels, time to peak, and an end level when usable.
+| Layer | What we measured |
+| --- | --- |
+| Spotify Desktop analysis | Segment onset and peak values at the supplied times (reported dB). The [published Spotify schema](https://developer.spotify.com/documentation/web-api/reference/get-audio-analysis) explains the fields; the extension consumes the desktop client's analysis, not that public Web API endpoint. |
+| Modern Waveform intermediate | Reconstructed level between Spotify's points, then a pre-smoothing level for each bar window. This is our estimate, not a value Spotify sends. |
+| Audio reference | Broadband RMS in dBFS from decoded stereo FLAC; for Self Aware only, a separate Windows process-loopback run of Spotify playback. Neither measures perceived loudness or an isolated instrument. |
+| Modern Waveform output | Final shape as full height in the 32-unit SVG coordinate space. The zoom figures plot that height on its own baseline, not a screenshot of the mirrored playback rail. |
 
-The extension estimates how level changes between those points and combines the estimates into equal time bins along Spotify's seek bar. Short peaks contribute to the height, but height is scaled relative to the track and small isolated changes can be softened. A bar's height is **not** a dBFS reading, a sample-by-sample waveform, or a measurement of the bass, vocals, or drums alone. If analysis is unavailable, the native seek bar remains usable.
+The tested renderer is [0.4.16-preview.5 at be82d91](https://github.com/V0-Visualizer/modern-waveform/blob/be82d91ad377c33c611167350fbe63646f37bc7d/modern-waveform.js). We fixed the width to the observed 216 bars and used equal, half-open windows on each native player timeline: 169.741 s for Self Aware and 276.120 s for Pepas. The selected windows are case studies, not random samples. No accuracy rate is inferred.
 
-## 1. A full track and the same bins up close
+**How the values are built.** The implementation reconstructs piecewise linear-in-dB ramps. When the end value is not usable, it applies its documented fallback rather than plotting the reported end as an observed audio sample. It integrates linear power over the part of each ramp inside a window, divides by covered duration, and mixes mean power with the window peak's power attenuated by 6 dB: `P_blend = (P_mean + P_peak × 10^(-6/10))/2`. Track-relative scaling and limited local smoothing then map the result to SVG units. The diamonds and circles below are the supplied peak and onset values, not a line through measured samples; the purple ramps are our reconstruction. The two audio rows and the analysis use different measurements even when both are expressed in decibels.
 
-![Full-track and zoomed views for Self Aware and Pepas, showing aligned FLAC RMS and Modern Waveform heights.](validation/track-overview-and-zoom.png)
+**Audio and alignment.** FFmpeg decoded the local 44.1 kHz stereo FLACs. Each reported FLAC level is `10log10(mean(x²))` with equal weight for both channels and sample-rounded window edges. One Windows Spotify session yielded 48 kHz process-only loopback power packets for Self Aware; packet mean-square was weighted by overlap with each window, excluding timestamp-error packets, with at least 98% summed duration coverage required. Player-to-capture time used a median timestamp offset. This does not calibrate the audio path delay, establish exact sample alignment, or show that the FLAC matches Spotify's master. Playback and the local file therefore remain separate references.
 
-The upper line is broadband RMS from the local FLAC. The bars are an offline redraw of 0.4.16-preview.5 from Spotify analysis. Each track uses 216 bins across its playable duration. The zoom panels magnify the **same bins**, not a higher-resolution recalculation. In the zoomed view, a FLAC step is the RMS of the entire window between two dashed boundaries, not a sample taken at the center. The blue glyph is centered in that same window; its side spacing does not indicate missing audio. The shaded region covers both complete adjacent windows being compared. The two zoom panels share the same dBFS scale and the same, separate 0 to 32 SVG-unit scale.
+## 2. Whole-track context
 
-In **Pepas**, the FLAC RMS drops from −9.69 to −14.76 dBFS across the bins centered at 2:49.38 and 2:50.66, and the extension height drops from 17.59 to 9.86 SVG units. That is a useful navigation cue, not a guarantee that every bar follows the file.
+![Full-track context and the same nominal FLAC and SVG windows enlarged.](validation/track-overview-and-zoom.png)
 
-## 2. A closer look at Self Aware on live Spotify
+The zoom enlarges the same bins; it does not calculate a higher-resolution waveform. Dashes mark each window's boundaries and the narrow glyph is centered in its window. Space between glyphs is not missing audio. The next figures add the source and intermediate layers to those selected windows.
 
-![Three adjacent bars show a narrow dip in extension height, while the nominal live output RMS rises. A timing check shows the direction can change.](validation/self-aware-live.png)
+## 3. Self Aware: the dip is present before drawing
 
-At the short dip near **2:26.6**, the first two bins each span about 0.786 seconds (145.380–146.166 s and 146.166–146.952 s).
+![Self Aware from source to SVG: the pre-smoothing estimate falls 9.36 dB, while nominal FLAC and live playback RMS rise.](validation/self-aware-source-to-svg.png)
 
-| Quantity | First bin | Second bin |
+| Measure | A: 145.380–146.166 s | B: 146.166–146.952 s |
 | --- | ---: | ---: |
-| Peak of the envelope reconstructed from Spotify analysis | −3.47 dB | −13.14 dB |
-| Extension height | 12.02 SVG units | 2.95 SVG units |
-| Live Windows Spotify output RMS, nominal alignment | −22.60 dBFS | −20.98 dBFS |
-| Local FLAC RMS, nominal alignment | −10.59 dBFS | −9.25 dBFS |
+| Reconstructed envelope peak (dB) | −3.47 | −13.14 |
+| Reconstructed envelope RMS-equivalent (dB) | −14.39 | −22.89 |
+| Drawing input, before smoothing (dB) | −11.26 | −20.62 |
+| Final height (SVG units) | 12.02 | 2.95 |
+| Local FLAC RMS, nominal (dBFS) | −10.59 | −9.25 |
+| Live Spotify output RMS, nominal (dBFS) | −22.60 | −20.98 |
 
-The dip already exists in the estimate before the small-reversal correction. The analysis covers essentially both entire bins, and that correction changes neither height. In one live Windows run, process-only loopback captured short-window power from Spotify playback while a temporary diagnostic recorded player time and the extension's actual geometry. The nominal live comparison is **+1.63 dB**. Using the same capture but moving both measurement windows 250 ms earlier gives **−1.89 dB**; moving them 250 ms later gives **+8.75 dB**. The nominal FLAC comparison (+1.34 dB) also changes direction when moved 250 ms earlier (−2.38 dB).
+Analysis covers more than 99.99% of each window. Turning the local smoothing off does not change the estimated levels used for these two heights. Replaying the archived desktop analysis through the pinned code reproduced the observed live run's 19 instrumented bins to the displayed SVG precision, including the dip. A missing analysis segment, the smoothing step, or inverted SVG scaling does not explain this case. That isolates where the dip is already visible in our pipeline; it does not isolate Spotify's analyzer from our reconstruction. This dip is near 2:26, not the separate bass entrance near 2:29.5.
 
-These shifts are sensitivity tests, **not** measured latency or evidence that any specific offset is correct. The local file is not known to be the same master or sample-aligned with the stream. The player timestamps and Windows audio packets share an estimated clock mapping; its stability is not proof of zero output latency. This run confirms a visible dip, and where it enters the drawing pipeline, but does not establish that Spotify incorrectly analyzed its stream.
+## 4. Pepas: an agreement case
 
-## 3. A drawing change we can isolate: Wake Me Up
+![Pepas from source to SVG: estimated input, nominal FLAC RMS and bar height all fall across the same two windows.](validation/pepas-source-to-svg.png)
 
-![Wake Me Up: live output RMS stays nearly level in three adjacent windows; a redraw with preview.5 reduces the dip seen in preview.4.](validation/wake-me-up-before-after.png)
+Across 168.740–170.018 s and 170.018–171.297 s, local FLAC falls from **−9.69 to −14.76 dBFS**, the pre-smoothing estimate from **−6.15 to −13.11 dB**, and height from **17.59 to 9.86 SVG units**. Live playback output was not measured for this example. This is evidence of a useful seek cue in this passage, not of general waveform accuracy.
 
-Around **1:02**, live output RMS varied by about **0.18 dB** across three nominal windows, while preview.4's drawn dip was **3.17 SVG units**. Replaying the same analysis-derived inputs through preview.5's drawing calculation reduces that dip to **1.75 units**. Preview.4 geometry was observed in the live client; preview.5 in this figure is an offline redraw, not a second live capture. Holding the input fixed isolates what the drawing change does.
+## 5. How sensitive is the comparison to time?
 
-See [the selected measurements](validation/selected-measurements.csv) and [the test checklist](waveform-validation.md). This report uses selected examples, not a representative accuracy score. No audio files, raw Spotify analysis responses, or account data are included.
+![At 21 common offsets Self Aware changes sign; the Pepas FLAC delta remains below zero.](validation/alignment-sweep.png)
+
+Keeping the Spotify analysis and the rendered bars fixed, we moved both audio windows together from −250 to +250 ms, every 25 ms. **Self Aware:** live output delta ranged from −1.89 to +8.75 dB, and FLAC from −2.38 to +7.64 dB. **Pepas:** FLAC stayed negative at all 21 tested offsets (−6.20 to −3.96 dB). These are sensitivity bounds on this tested grid, not estimated latency, confidence intervals, or 21 independent runs. No offset was fitted to make a preferred result match.
+
+## 6. A drawing change we can isolate
+
+![Wake Me Up: on the same input the preview.5 offline redraw reduces the dip observed with preview.4.](validation/wake-me-up-before-after.png)
+
+Around 1:02, live output RMS varied by about **0.18 dB** over three nominal windows. Preview.4's observed dip was **3.17 SVG units**; applying preview.5's drawing calculation to the same input reduced it to **1.75 units** in offline replay. This shows what that drawing change does without attributing an effect to Spotify. It is not a second live run.
+
+## Evidence and limits
+
+- [Case-study bins](validation/source-to-svg.csv), [offset sweep](validation/alignment-sweep.csv), [earlier selected measurements](validation/selected-measurements.csv) and [contributor checklist](waveform-validation.md).
+- Checked the averaging code with a constant-level fixture and an independently integrated linear-in-dB ramp before replaying the archived case. The case values and plotted labels are generated from the same rows.
+- No audio files, raw Spotify response dumps, capture logs or account data are included. The archived live observation and local-file comparisons cannot prove a Spotify defect. A stronger test would measure more runs, calibrate the player-to-loopback timing against a known signal, and confirm the same release/master before comparing files.
+
+[Replay scripts and input formats](validation/replay/README.md) document how the archived figures were produced.
