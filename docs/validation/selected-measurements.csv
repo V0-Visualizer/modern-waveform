@@ -1,0 +1,12 @@
+track,comparison,measure,bin_1,bin_2,unit
+Self Aware,nominal,spotify_envelope_peak,-3.466,-13.138,dB
+Self Aware,nominal,preview_5_height,12.023,2.954,SVG units
+Self Aware,-250 ms,live_spotify_rms,-19.618,-21.512,dBFS
+Self Aware,nominal,live_spotify_rms,-22.603,-20.977,dBFS
+Self Aware,+250 ms,live_spotify_rms,-27.743,-18.992,dBFS
+Self Aware,-250 ms,flac_rms,-7.872,-10.250,dBFS
+Self Aware,nominal,flac_rms,-10.592,-9.252,dBFS
+Pepas,local reference,flac_rms,-9.6943,-14.7580,dBFS
+Pepas,offline redraw,preview_5_height,17.590,9.862,SVG units
+Wake Me Up,live geometry,preview_4_height,19.753,16.584,SVG units
+Wake Me Up,offline redraw,preview_5_height,19.392,17.644,SVG units
