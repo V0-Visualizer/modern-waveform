@@ -6,7 +6,7 @@
 
 See the loud and quiet parts of a track right from Spotify's playback bar. Drag across the waveform to jump to another moment. No extra panel or menu.
 
-[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Support](#support)
+[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Contribute](#contribute) · [Support](#support)
 
 Built by [HasanJWS](https://github.com/SwiftExplorer567), the developer behind [V0 Visualizer](https://v0visualizer.com/).
 
@@ -55,6 +55,10 @@ Some recordings play normally but Spotify supplies no segment analysis for them.
 For manual removal, run `spicetify config extensions modern-waveform.js-` and `spicetify apply`. If you installed from Marketplace, uninstall it there.
 
 The design is independent of Spotify and Spicetify. Thanks to [Waveform Playback Bar](https://github.com/Konsl/spicetify-extensions/tree/main/playback-bar-waveform) for the reference to Spotify's client-side track analysis.
+
+## Contribute
+
+Found a bug or have an idea? [Open an issue](https://github.com/V0-Visualizer/modern-waveform/issues/new/choose). If you want to send a fix, the [contribution guide](CONTRIBUTING.md) shows how to run it locally and what to test.
 
 ### Other Projects
 
