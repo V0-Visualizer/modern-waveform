@@ -123,3 +123,23 @@ test('display curve gives louder neighbouring levels more room while staying mon
   const p={track:{duration:2},segments:[segment(0,1,-35),segment(1,1,-10,2,.1,-10)]};
   assert.ok(strokes(p,100).every(b=>h(b,ref(p))<16));
 });
+
+test('a narrow mastered range does not exaggerate a small change', () => {
+  const amp=db=>10**(db/20);
+  const reference=[...Array(15).fill(amp(-12)),amp(-10),amp(-8)];
+  const scale=scaleFor(reference,v=>v);
+  const gap=(a,b)=>28.8*(scale(amp(b))-scale(amp(a)));
+  assert.ok(gap(-12,-10)>0 && gap(-12,-10)<3.3);
+  assert.ok(gap(-10,-8)>0 && gap(-10,-8)<3.3);
+  assert.ok(gap(-16,-8)>8);
+  assert.equal(scale(0),0);
+});
+
+test('a 1 dB change stays within 1.28 SVG units over the full display range', () => {
+  const amp = db => 10 ** (db / 20);
+  const scale = scaleFor([-12, -10, -8].map(amp), value => value);
+  for (let start = -50; start <= 6; start += 0.25) {
+    const delta = 28.8 * (scale(amp(start + 1)) - scale(amp(start)));
+    assert.ok(delta >= 0 && delta <= 1.28);
+  }
+});

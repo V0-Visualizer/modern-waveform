@@ -1,4 +1,4 @@
-/* Modern Waveform v0.4.15 — Spicetify extension. No audio capture, credential handling, or third-party server. */
+/* Modern Waveform v0.4.16-preview.5 — Spicetify extension. No audio capture, credential handling, or third-party server. */
 (() => {
   "use strict";
   const key = "mono-waveform:v1";
@@ -141,10 +141,28 @@
   // Blend power, not dB; peak attenuation keeps isolated transients from
   // flattening the contrast of whole sections.
   const displayLevel = bin => Math.sqrt((bin.rms ** 2 + bin.peak ** 2 * PEAK_POWER_GAIN) / 2);
+  // Segment envelope estimates can produce a shallow one-bar reversal.
+  // Move it partway toward the nearer neighbor in dB. A slope, a gap,
+  // or a large onset keeps its measured level and its original time.
+  function levelForStroke(levels, i, secondsPerBar) {
+    const current = levels[i], before = levels[i-1], after = levels[i+1];
+    if (!(current > 0 && before > 0 && after > 0)) return current;
+    const left = db(before/current), right = db(after/current);
+    if (left*right <= 0) return current;
+    const largest = Math.max(Math.abs(left),Math.abs(right));
+    // Give full weight below 3 dB, taper to zero by 6 dB. Limit the
+    // weight for wide time buckets so long sections retain their contrast.
+    const weight = Math.min(1,1/secondsPerBar) * Math.min(1,Math.max(0,(6-largest)/3));
+    const shift = .5 * weight * Math.sign(left) * Math.min(Math.abs(left),Math.abs(right));
+    return current * 10 ** (shift/20);
+  }
   function barsFor(envelope, slots, domain) {
     const step = count / slots;
-    return aggregate(envelope,slots,domain).map((bin,i) => bin && ({
-      ...bin,x:(i+.5)*step,w:step*.32,time:(i+.5)*domain/slots,
+    const bins = aggregate(envelope,slots,domain);
+    const levels = bins.map(bin => bin ? displayLevel(bin) : 0);
+    return bins.map((bin,i) => bin && ({
+      ...bin,level:levelForStroke(levels,i,domain/slots),
+      x:(i+.5)*step,w:step*.32,time:(i+.5)*domain/slots,
     })).filter(Boolean);
   }
   function timeline(duration, analysisSeconds) {
@@ -161,20 +179,33 @@
     if (previous && previous.until > Date.now()) return previous;
     if (Date.now() < retryAfter) return {reason:"Spotify analysis temporarily paused"};
     if (!S()?.CosmosAsync?.get) return {reason:"Spotify client analysis interface not available"};
-    const entry = { state:"loading", until:Infinity, envelope:null };
+    const retryDelay = Math.min(300000,(previous?.retryDelay ?? 4000)*2);
+    const entry = { state:"loading", until:Infinity, envelope:null, retryDelay };
     analysis.set(id,entry);
     if (analysis.size > 40) analysis.delete(analysis.keys().next().value);
-    let timeout;
-    Promise.race([
-      Promise.resolve().then(() => S().CosmosAsync.get("https://spclient.wg.spotify.com/audio-attributes/v1/audio-analysis/" + match[1] + "?format=json")),
-      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("timeout")), 6000); })
-    ]).then(response => {
-      const status = Number(response?.status ?? response?.statusCode ?? response?.error?.status);
-      if (status >= 400) throw Object.assign(new Error("unavailable"), {status});
+    // Restore native seeking while a slow request is pending. A late usable
+    // response can still fill the current cache entry before its next retry.
+    const timeout = setTimeout(() => {
+      entry.state = "unavailable";
+      entry.reason = "Spotify analysis timed out";
+      entry.until = Date.now()+retryDelay;
+    },6000);
+    Promise.resolve().then(() => S().CosmosAsync.get("https://spclient.wg.spotify.com/audio-attributes/v1/audio-analysis/" + match[1] + "?format=json")).then(response => {
       let payload = response?.body ?? response?.data ?? response;
+      const httpStatus = Number(response?.status ?? response?.statusCode);
+      if (httpStatus >= 400) throw Object.assign(new Error("unavailable"), {status:httpStatus});
       if (typeof payload === "string") {
         try { payload = JSON.parse(payload); }
-        catch { entry.reason = "Spotify returned a non-JSON response"; return; }
+        catch {
+          entry.reason = "Spotify returned a non-JSON response";
+          entry.state = "unavailable";
+          entry.until = Date.now()+300000;
+          return;
+        }
+      }
+      const providerStatus = Number(payload?.error?.status ?? payload?.statusCode ?? payload?.code);
+      if (providerStatus >= 400 && providerStatus <= 599) {
+        throw Object.assign(new Error("unavailable"), {status:providerStatus});
       }
       try { entry.envelope = fromSpotify(payload,duration); }
       catch (error) { entry.reason = error.message; }
@@ -187,10 +218,10 @@
         error?.message === "timeout" ? "Spotify analysis timed out" : "Spotify analysis request failed";
       if ([401,403,429].includes(status)) retryAfter = Date.now()+300000;
       entry.state = "unavailable";
-      entry.until = Date.now()+300000;
+      const transient = !status || status === 408 || status >= 500;
+      entry.until = Date.now()+(transient ? retryDelay : 300000);
     }).finally(() => {
       clearTimeout(timeout);
-      if(entry.state === "loading") { entry.state = "unavailable"; entry.until = Date.now()+300000; }
     });
     return entry;
   }
@@ -202,7 +233,9 @@
     // Reserve headroom for genuine peaks instead of clipping the loudest bars.
     const loud = levels.at(-1) ?? -18;
     const mid = (quiet+loud)/2;
-    const span = Math.max(8,loud-quiet);
+    // Keep a minimum 27 dB visible domain including headroom. On heavily
+    // compressed tracks a small level fluctuation must not fill the bar.
+    const span = Math.max(24,loud-quiet);
     const floor = mid-span/2-2;
     const ceil = mid+span/2+1;
     return level => {
@@ -217,7 +250,7 @@
     const center = 16;
     const scale=scaleFor(reference,displayLevel);
     return strokes.map(bin => {
-      const h=.65+14.4*scale(displayLevel(bin));
+      const h=.65+14.4*scale(bin.level);
       const left=Math.max(0,bin.x-bin.w),right=Math.min(count,bin.x+bin.w);
       const w=(right-left)/2,r=Math.min(.65,w,h/2);
       const x=left+w,y=center-h;

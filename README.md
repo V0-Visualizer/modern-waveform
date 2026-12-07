@@ -38,13 +38,17 @@ Already using the local Mono Waveform prototype? Remove the old entry first with
 
 ## How it works
 
-Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. It visualizes the track's measured segment levels rather than raw audio samples. It doesn't record playback, ask for an API key, or upload audio. This is an unofficial extension; changes to Spotify Desktop can affect analysis availability. When analysis is unavailable, Spotify's regular seek bar remains usable.
+Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. It visualizes the track's measured segment levels rather than raw audio samples. It doesn't record playback, ask for an API key, or upload audio. This is an unofficial extension; changes to Spotify Desktop can affect analysis availability.
+
+## Known limitation
+
+Some recordings play normally but Spotify supplies no segment analysis for them. On those recordings, the standard progress bar stays visible and you can seek as usual. The waveform returns when you play a track with available analysis.
 
 ## Troubleshooting
 
 | What you see | What to check |
 | --- | --- |
-| The original bar stays visible | Try another music track and make sure it's playing locally in Spotify Desktop. No waveform is invented when analysis is missing. |
+| The original bar stays visible | Try another music track and make sure it's playing locally in Spotify Desktop. See the [known limitation](#known-limitation). |
 | The bar looks doubled | Disable other waveform extensions and remove any duplicate manual copy. |
 | Something broke after an update | Check that Spotify, Spicetify and the extension are up to date. When reporting a bug, include all three versions, your OS, and the steps to reproduce it. |
 
