@@ -12,7 +12,7 @@ The extension estimates how level changes between those points and combines the 
 
 ![Full-track and zoomed views for Self Aware and Pepas, showing aligned FLAC RMS and Modern Waveform heights.](validation/track-overview-and-zoom.png)
 
-The upper line is broadband RMS from the local FLAC. The bars are an offline redraw of 0.4.16-preview.5 from Spotify analysis. Each track uses 216 bins across its playable duration. The zoom panels magnify the **same bins**, not a higher-resolution recalculation. The time axes are shared within each panel; dBFS and SVG height use separate scales.
+The upper line is broadband RMS from the local FLAC. The bars are an offline redraw of 0.4.16-preview.5 from Spotify analysis. Each track uses 216 bins across its playable duration. The zoom panels magnify the **same bins**, not a higher-resolution recalculation. In the zoomed view, a FLAC step is the RMS of the entire window between two dashed boundaries, not a sample taken at the center. The blue glyph is centered in that same window; its side spacing does not indicate missing audio. The shaded region covers both complete adjacent windows being compared. The two zoom panels share the same dBFS scale and the same, separate 0 to 32 SVG-unit scale.
 
 In **Pepas**, the FLAC RMS drops from −9.69 to −14.76 dBFS across the bins centered at 2:49.38 and 2:50.66, and the extension height drops from 17.59 to 9.86 SVG units. That is a useful navigation cue, not a guarantee that every bar follows the file.
 
