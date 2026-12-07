@@ -1,6 +1,6 @@
 # How closely does Modern Waveform follow the audio?
 
-**In brief:** Modern Waveform is a navigation aid built from Spotify's time-indexed segment analysis. It is not an oscilloscope. In the tested Self Aware passage, a conspicuous dip already exists in the estimate before SVG drawing or smoothing, while the nominal playback measurement rises. That disagreement changes direction when the audio windows move. In Pepas, the local file and the drawing both fall, even when the audio windows move.
+**In brief:** Modern Waveform is a navigation aid built from Spotify's time-indexed segment analysis. It is not an oscilloscope. In the tested Self Aware passage, a dip already exists in the level we reconstruct from Spotify's reported segments. The nominal playback measurement goes the other way, but that comparison changes direction when the audio windows move. In Pepas, the local file and the drawing both fall, even when the audio windows move.
 
 ## 1. Measurement design
 
@@ -21,7 +21,7 @@ The tested renderer is [0.4.16-preview.5 at be82d91](https://github.com/V0-Visua
 
 ![Full-track context and the same nominal FLAC and SVG windows enlarged.](validation/track-overview-and-zoom.png)
 
-The zoom enlarges the same bins; it does not calculate a higher-resolution waveform. Dashes mark each window's boundaries and the narrow glyph is centered in its window. Space between glyphs is not missing audio. The next figures add the source and intermediate layers to those selected windows.
+The zoom enlarges the same bins; it does not calculate a higher-resolution waveform. Dashes mark each window's boundaries and the narrow glyph is centered in its window. Space between glyphs is not missing audio. The next figures add the source and intermediate layers to those selected windows. A is the earlier window and B is the next one; all deltas are B minus A. The full-track view and each zoom show nominal time alignment, not a proof of sample alignment.
 
 ## 3. Self Aware: the dip is present before drawing
 
@@ -52,7 +52,7 @@ Keeping the Spotify analysis and the rendered bars fixed, we moved both audio wi
 
 ## 6. A drawing change we can isolate
 
-![Wake Me Up: on the same input the preview.5 offline redraw reduces the dip observed with preview.4.](validation/wake-me-up-before-after.png)
+![Wake Me Up: preview.5 offline redraw reduces the dip from 3.17 to 1.75 SVG units compared with preview.4's live geometry.](validation/wake-me-up-before-after.png)
 
 Around 1:02, live output RMS varied by about **0.18 dB** over three nominal windows. Preview.4's observed dip was **3.17 SVG units**; applying preview.5's drawing calculation to the same input reduced it to **1.75 units** in offline replay. This shows what that drawing change does without attributing an effect to Spotify. It is not a second live run.
 
