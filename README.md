@@ -1,12 +1,20 @@
 # Modern Waveform
 
-![The pointer scrubs forward and backward, then skips to the next song. The next waveform opens left to right.](assets/demo.gif)
+[![The pointer scrubs forward and backward, then skips to the next song. The next waveform opens left to right.](assets/demo.gif)](https://v0visualizer.com/)
 
 *Illustrated demo using test data.*
 
 See the loud and quiet parts of a track right from Spotify's playback bar. Drag across the waveform to jump to another moment. No extra panel or menu.
 
-[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Support](#support)
+
+Built by [HasanJWS](https://github.com/SwiftExplorer567), the developer behind [V0 Visualizer](https://v0visualizer.com/).
+
+### Support
+
+If Modern Waveform makes your Spotify a little better, you can [buy me a coffee](https://buymeacoffee.com/hasanjws).
+
+<a href="https://buymeacoffee.com/hasanjws"><img src="assets/support.gif" alt="Support Modern Waveform on Buy Me a Coffee" width="620"></a>
 
 ## Features
 
@@ -43,3 +51,20 @@ Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. I
 For manual removal, run `spicetify config extensions modern-waveform.js-` and `spicetify apply`. If you installed from Marketplace, uninstall it there.
 
 The design is independent of Spotify and Spicetify. Thanks to [Waveform Playback Bar](https://github.com/Konsl/spicetify-extensions/tree/main/playback-bar-waveform) for the reference to Spotify's client-side track analysis.
+
+### Other Projects
+
+<p align="center">
+  <a href="https://v0visualizer.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/v0-visualizer-dark.gif">
+      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/v0-visualizer-light.gif" width="316" alt="V0 Visualizer: Last.fm stats, collages, and live listening rooms.">
+    </picture>
+  </a>
+  <a href="https://observer.hasanjws.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/observer-dark.gif">
+      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/observer-light.gif" width="316" alt="Observer: See how much you watch, channel by channel.">
+    </picture>
+  </a>
+</p>
