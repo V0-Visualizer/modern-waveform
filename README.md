@@ -1,12 +1,12 @@
 # Modern Waveform
 
-[![The pointer scrubs forward and backward, then skips to the next song. The next waveform opens left to right.](assets/demo.gif)](https://v0visualizer.com/)
+[![The pointer scrubs forward and backward, then skips to the next song. The next waveform opens left to right.](https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/demo.gif)](https://v0visualizer.com/)
 
 *Illustrated demo using test data.*
 
 See the loud and quiet parts of a track right from Spotify's playback bar. Drag across the waveform to jump to another moment. No extra panel or menu.
 
-[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting) · [Contribute](#contribute) · [Support](#support)
+[Install](https://github.com/V0-Visualizer/modern-waveform#install) · [Features](https://github.com/V0-Visualizer/modern-waveform#features) · [How it works](https://github.com/V0-Visualizer/modern-waveform#how-it-works) · [Troubleshooting](https://github.com/V0-Visualizer/modern-waveform#troubleshooting) · [Contribute](https://github.com/V0-Visualizer/modern-waveform#contribute) · [Support](https://github.com/V0-Visualizer/modern-waveform#support)
 
 Built by [HasanJWS](https://github.com/SwiftExplorer567), the developer behind [V0 Visualizer](https://v0visualizer.com/).
 
@@ -14,7 +14,7 @@ Built by [HasanJWS](https://github.com/SwiftExplorer567), the developer behind [
 
 If Modern Waveform makes your Spotify a little better, you can [buy me a coffee](https://buymeacoffee.com/hasanjws).
 
-<a href="https://buymeacoffee.com/hasanjws"><img src="assets/support.gif" alt="Support Modern Waveform on Buy Me a Coffee" width="620"></a>
+<a href="https://buymeacoffee.com/hasanjws"><img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/support.gif" alt="Support Modern Waveform on Buy Me a Coffee" width="620"></a>
 
 ## Features
 
@@ -42,9 +42,9 @@ Modern Waveform uses track analysis that Spotify Desktop exposes to Spicetify. I
 
 The bars estimate overall level, not the raw waveform or any one instrument. The comparison below puts the extension next to measurements from a local FLAC file: the bars follow the drop in *Pepas*, but show a dip where the file gets louder in *Self Aware*.
 
-[![Full-track views and close-ups comparing local FLAC levels with Modern Waveform’s bar heights in Self Aware and Pepas.](docs/validation/track-overview-and-zoom.png)](docs/waveform-evidence.md)
+[![Full-track views and close-ups comparing local FLAC levels with Modern Waveform’s bar heights in Self Aware and Pepas.](https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/docs/validation/track-overview-and-zoom.png)](https://github.com/V0-Visualizer/modern-waveform/blob/main/docs/waveform-evidence.md)
 
-[Read the full report: measurements, live Spotify checks, and limitations](docs/waveform-evidence.md).
+[Read the full report: measurements, live Spotify checks, and limitations](https://github.com/V0-Visualizer/modern-waveform/blob/main/docs/waveform-evidence.md).
 
 ## Known limitation
 
@@ -54,7 +54,7 @@ Some recordings play normally but Spotify supplies no segment analysis for them.
 
 | What you see | What to check |
 | --- | --- |
-| The original bar stays visible | Try another music track and make sure it's playing locally in Spotify Desktop. See the [known limitation](#known-limitation). |
+| The original bar stays visible | Try another music track and make sure it's playing locally in Spotify Desktop. See the [known limitation](https://github.com/V0-Visualizer/modern-waveform#known-limitation). |
 | The bar looks doubled | Disable other waveform extensions and remove any duplicate manual copy. |
 | Something broke after an update | Check that Spotify, Spicetify and the extension are up to date. When reporting a bug, include all three versions, your OS, and the steps to reproduce it. |
 
@@ -64,7 +64,7 @@ The design is independent of Spotify and Spicetify. Thanks to [Waveform Playback
 
 ## Contribute
 
-Found a bug or have an idea? [Open an issue](https://github.com/V0-Visualizer/modern-waveform/issues/new/choose). If you want to send a fix, the [contribution guide](CONTRIBUTING.md) shows how to run it locally and what to test.
+Found a bug or have an idea? [Open an issue](https://github.com/V0-Visualizer/modern-waveform/issues/new/choose). If you want to send a fix, the [contribution guide](https://github.com/V0-Visualizer/modern-waveform/blob/main/CONTRIBUTING.md) shows how to run it locally and what to test.
 
 ### Other Projects
 
