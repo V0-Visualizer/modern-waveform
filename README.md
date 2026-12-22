@@ -72,13 +72,19 @@ Found a bug or have an idea? [Open an issue](https://github.com/V0-Visualizer/mo
   <a href="https://v0visualizer.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/v0-visualizer-dark.gif">
-      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/v0-visualizer-light.gif" width="316" alt="V0 Visualizer: Last.fm stats, collages, and live listening rooms.">
+      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/v0-visualizer-light.gif" width="250" alt="V0 Visualizer: Last.fm stats, collages, and live listening rooms.">
     </picture>
   </a>
   <a href="https://observer.hasanjws.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/observer-dark.gif">
-      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/observer-light.gif" width="316" alt="Observer: See how much you watch, channel by channel.">
+      <img src="https://raw.githubusercontent.com/V0-Visualizer/modern-waveform/main/assets/observer-light.gif" width="250" alt="Observer: See how much you watch, channel by channel.">
+    </picture>
+  </a>
+  <a href="https://github.com/V0-Visualizer/who-added-this">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/who-added-this-dark.svg">
+      <img src="./assets/who-added-this-light.svg" width="250" alt="Who Added This?!: Remove a track from multiple Spotify playlists at once.">
     </picture>
   </a>
 </p>
